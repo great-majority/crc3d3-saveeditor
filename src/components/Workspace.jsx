@@ -5,6 +5,10 @@ import { Alignment, alignments, Mood, PlayerStats, Relationships } from "./Chara
 import { LevelGroup } from "./LevelGroup.jsx";
 import { FilePreview, FileTree } from "./FileBrowser.jsx";
 
+const heroineSectionOrder = new Map(
+  ["romanceStats", "sensitivity", "cast", "romanceSkill", "mood", "base"].map((title, index) => [title, index])
+);
+
 function groupLevels(rows) {
   const groups = new Map();
   for (const row of rows) {
@@ -19,10 +23,12 @@ function characterSections(editor, groups, revealed, onReveal) {
   const { save, record } = editor;
   const levels = [...groups].map(([title, rows]) =>
     [title, <LevelGroup {...editor} title={title} rows={rows} revealed={revealed} onReveal={onReveal} />]);
-  if (record.type !== "player") {
-    const showMood = ["maid", "field_cast_npc"].includes(record.type) && save.main && record.guid;
-    return showMood ? [["mood", <Mood {...editor} />], ...levels] : levels;
+  if (["maid", "field_cast_npc"].includes(record.type)) {
+    if (save.main && record.guid) levels.push(["mood", <Mood {...editor} />]);
+    return levels.sort(([a], [b]) =>
+      (heroineSectionOrder.get(a) ?? heroineSectionOrder.size) - (heroineSectionOrder.get(b) ?? heroineSectionOrder.size));
   }
+  if (record.type !== "player") return levels;
   const heroines = save.records.filter(r => r.type === "maid" && Object.hasOwn(r.data[17] ?? {}, "__isMainCharacter"));
   return [
     ["player", <PlayerStats {...editor} />],
