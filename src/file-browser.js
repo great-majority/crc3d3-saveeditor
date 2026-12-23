@@ -20,7 +20,9 @@ export function decodeEntry(save, archive, path) {
   if (archive !== save) return { value: read(unpackBytes(bytes)) };
   if (save.docs.has(path)) {
     const record = save.records.find(r => r.path === path);
-    const type = record ? recordTypes[record.type] : fileTypes[path];
+    let type = record ? recordTypes[record.type] : fileTypes[path];
+    if (save.version === 0 && record?.type === "player") type = "playerV0";
+    if (save.version === 0 && path === save.global) type = "globalV0";
     return { value: save.currentData(path), type };
   }
   if (path === "version.dat" && bytes.length === 4)

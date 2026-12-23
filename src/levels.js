@@ -33,18 +33,26 @@ function parameterDefinition(key, data, names, t) {
   return { group: "other", name: key, steps: data?.[3] };
 }
 
-function levelRow({ group, name, steps, data, path, skillKey }) {
+function levelRow({ group, name, steps, data, path, skillKey, file }) {
   if (!Array.isArray(data) || !steps?.length) return null;
   let total = 0n;
   const thresholds = steps.map(cost => total += BigInt(cost));
-  return { group, name, path, data, steps, thresholds, skillKey };
+  return { group, name, file, path, data, steps, thresholds, skillKey };
 }
 
 export function levelRows(record, names, t = translateJapanese) {
   const parameters = record.data[15] ?? {};
-  const stored = Object.entries(parameters).map(([key, data]) => levelRow({
-    ...parameterDefinition(key, data, names, t), data, path: [15, key, 1],
-  })).filter(Boolean);
+  const stored = [];
+  for (const [key, data] of Object.entries(parameters)) {
+    if (record.version >= 1 && key === "__guestRank") continue;
+    const definition = parameterDefinition(key, data, names, t);
+    const row = levelRow({ ...definition, data, path: [15, key, 1] });
+    if (row) stored.push(row);
+  }
+  if (record.sharedRank) {
+    const rank = levelRow({ ...record.sharedRank, group: "rank", name: t("stat.__guestRank"), steps: Tables.GUEST });
+    if (rank) stored.push(rank);
+  }
   if (!["maid", "field_cast_npc"].includes(record.type)) return stored;
 
   const classes = (record.data[51] ?? []).map((entry, index) => {

@@ -96,3 +96,110 @@ test("File preview uses field names, full-width integers and pending edits", asy
   const meta = decodeEntry(save, save, "metadata.dat");
   assert.deepEqual(JSON.parse(prettyJson(meta.value, meta.type)), {version: 0});
 });
+
+function playerSlot(version) {
+  const header = new Save(slot(false)).header;
+  const player = Array(59).fill(null);
+  player[3] = "player";
+  player[15] = { "__kizuna|a": [0, 2310, 0] };
+  player[58] = [0, [], [], version ? [] : [7], {}];
+  const global = [0, "player", 1000, {}, {}, [], {}, {}, [0, [1], 0, [], [], []], {}];
+  if (version === 0) player[15].__guestRank = [0, 12, 5];
+  else {
+    global.push([0, 12, 5]);
+    global[8].push([], [], [7]);
+  }
+  if (version >= 2) {
+    global.push({ extra: [1, 2, 3] });
+    player.push("unknown player field");
+  }
+  const versionBytes = new Uint8Array(4);
+  new DataView(versionBytes.buffer).setInt32(0, version, true);
+  const parts = [header];
+  let offset = header.length;
+  function add(bytes) {
+    const extent = [offset, bytes.length];
+    parts.push(bytes);
+    offset += bytes.length;
+    return extent;
+  }
+  const tree = [0, { gameplay: [0, {
+    global: [0, {}, { "status.dat": add(encode(global)) }],
+    player: [0, {}, { "status_0.dat": add(encode(player)) }],
+  }, {}] }, {
+    "version.dat": add(versionBytes),
+    "metadata.dat": add(encode([0])),
+  }];
+  const index = encode(tree);
+  const tail = new Uint8Array(12);
+  new DataView(tail.buffer).setUint32(0, index.length, true);
+  tail.set([0xed, 0xfb, 0xaa, 0x55], 8);
+  return new Save(join([...parts, index, tail]));
+}
+
+for (const version of [2, 257]) {
+  test("Newer formats allow edits without changing version or unknown fields, version " + version, () => {
+    const save = playerSlot(version);
+    assert.equal(save.isNewerFormat, true);
+    assert.equal(save.build(), save.bytes);
+    const rows = levelRows(save.main, new Map());
+    const rank = rows.find(row => row.group === "rank");
+    const bond = rows.find(row => row.group === "bond");
+    save.set(rank.file, rank.path, xpAt(rank, 2));
+    save.set(save.main.path, bond.path, xpAt(bond, 12));
+    const after = new Save(save.build());
+    assert.equal(after.version, version);
+    assert.equal(after.isNewerFormat, true);
+    assert.deepEqual(after.original(after.global, [10]), [0, 100, 5]);
+    assert.deepEqual(after.original(after.global, [11]), { extra: [1, 2, 3] });
+    assert.deepEqual(after.main.data[15]["__kizuna|a"], [0, 3700, 0]);
+    assert.equal(after.main.data[59], "unknown player field");
+  });
+}
+
+for (const version of [0, 1]) {
+  test("Guest rank edits preserve the source format and inventory, version " + version, () => {
+    const save = playerSlot(version);
+    assert.equal(save.isNewerFormat, false);
+    const rows = levelRows(save.main, new Map());
+    const rank = rows.find(row => row.group === "rank");
+    const file = rank.file ?? save.main.path;
+    save.set(file, rank.path, xpAt(rank, 2));
+    const after = new Save(save.build());
+    assert.equal(after.version, version);
+    const shared = after.original(after.global, [10]);
+    const personal = after.main.data[15].__guestRank;
+    assert.deepEqual(version ? shared : personal, [0, 100, 5]);
+    assert.equal(version ? personal : shared, undefined);
+    assert.deepEqual(after.main.data[15]["__kizuna|a"], [0, 2310, 0]);
+    assert.deepEqual(after.original(after.global, [8]), save.original(save.global, [8]));
+    assert.deepEqual(after.main.data[58], save.main.data[58]);
+    save.set(file, rank.path, xpAt(rank, 1));
+    assert.equal(save.build(), save.bytes);
+  });
+
+  test("Bond levels use the current table and preserve partial XP, version " + version, () => {
+    const save = playerSlot(version);
+    const bond = levelRows(save.main, new Map()).find(row => row.group === "bond");
+    assert.equal(levelOptions(bond).at(-1), 12);
+    assert.equal(levelAt(bond, 2706), 10);
+    assert.deepEqual([9, 10, 11, 12].map(level => xpAt(bond, level)), [2310, 2700, 3200, 3700]);
+    save.set(save.main.path, bond.path, xpAt(bond, 12));
+    const after = new Save(save.build());
+    assert.equal(after.version, version);
+    assert.deepEqual(after.main.data[15]["__kizuna|a"], [0, 3700, 0]);
+    save.set(save.main.path, bond.path, xpAt(bond, 9));
+    assert.equal(save.build(), save.bytes);
+  });
+
+  test("All 70 skills and only learned classes are listed, version " + version, () => {
+    const data = { 15: { "__playSkill|650": [0, 123, 7] }, 51: [[0, [0, 0, 0], 60], [0, [0, 0, 0], 1050]] };
+    const rows = levelRows({ type: "maid", version, data }, new Map());
+    const skills = rows.filter(row => row.group === "romanceSkill");
+    assert.equal(skills.length, 70);
+    assert.equal(new Set(skills.map(row => row.path[1])).size, 70);
+    assert.equal(skills.filter(row => row.skillKey).length, 69);
+    assert.equal(xpAt(skills.find(row => row.skillKey === "__playSkill|860"), 5), 1300);
+    assert.deepEqual(rows.filter(row => row.group === "cast").map(row => xpAt(row, 10)), [5400, 1250]);
+  });
+}

@@ -8,11 +8,12 @@ const rankNames = { 1: "levels.gold", 2: "levels.black" };
 
 function LevelControl({ save, record, row }) {
   const { t } = useLanguage();
-  const xp = storedXP(row, save.get(record.path, row.path));
+  const file = row.file ?? record.path;
+  const xp = storedXP(row, save.get(file, row.path));
   const options = levelOptions(row);
   const level = levelAt(row, xp);
   function change(next) {
-    save.set(record.path, row.path, levelEdit(row, next, save.original(record.path, row.path)));
+    save.set(file, row.path, levelEdit(row, next, save.original(file, row.path)));
   }
   const detail = <small>
     {t(row.group === "romanceStats" ? "levels.gameValue" : "levels.total", { value: xp })}
@@ -22,7 +23,8 @@ function LevelControl({ save, record, row }) {
   </small>;
   if (row.group === "rank") {
     return <Select label={row.name} value={level} onChange={change}
-      options={options.map(n => [n, rankNames[n] ? t(rankNames[n]) : t("levels.rankUnknown", { level: n })])}>{detail}</Select>;
+      options={options.filter(n => rankNames[n] || n === levelAt(row, row.data[1]))
+        .map(n => [n, rankNames[n] ? t(rankNames[n]) : t("levels.rankUnknown", { level: n })])}>{detail}</Select>;
   }
   return <Slider label={row.name} value={options.indexOf(level)} max={options.length - 1}
     display={i => t("levels.level", { level: options[i] })} onChange={i => change(options[i])}>{detail}</Slider>;
@@ -47,7 +49,7 @@ function BondHelp() {
     <BondLocationTable caption={t("bond.guestRooms")}
       rows={[2, 3, 4, 5, 6].map(level => [level, t("bond.rooms." + level)])} />
     <BondLocationTable caption={t("bond.fieldLocations")}
-      rows={[6, 7, 8, 9].map(level => [level, t("bond.field." + level)])} />
+      rows={[4, 6, 7, 8, 9, 10, 11, 12].map(level => [level, t("bond.field." + level)])} />
     <p>{t("bond.dialogue")}</p>
   </details>;
 }
@@ -76,7 +78,7 @@ function SkillPicker({ rows, revealed, onReveal }) {
 export function LevelGroup({ title, rows, revealed, onReveal, ...editor }) {
   const { t } = useLanguage();
   return <>
-    {groupsWithHints.includes(title) && <p className="hint">{t("hint." + title)}</p>}
+    {groupsWithHints.includes(title) && <p className="hint">{t(title === "rank" && !rows[0].file ? "hint.rankLegacy" : "hint." + title)}</p>}
     {title === "bond" && <BondHelp />}
     {title === "base" && <Help title={t("levels.baseHelpTitle")}>
       {t("levels.baseHelp")}

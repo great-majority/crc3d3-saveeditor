@@ -6,6 +6,10 @@ import "../public/editor.css";
 import { Workspace } from "./components/Workspace.jsx";
 import { Save } from "./save.js";
 
+function revealWarning(element) {
+  element?.scrollIntoView({ block: "nearest" });
+}
+
 function Welcome({ onOpen, onFile }) {
   const { t } = useLanguage();
   const [over, setOver] = useState(false);
@@ -72,6 +76,9 @@ function Editor() {
         event.target.value = "";
       }} />
       {message && <p id="message" role="status">{t(message.key, { reason: message.error instanceof SaveFormatError ? t(message.error.key) : message.error.message })}</p>}
+      {session?.save.isNewerFormat && <p key={"warning-" + session.id} className="format-warning" role="alert" ref={revealWarning}>
+        {t("app.newerFormat", { version: String(session.save.version) })}
+      </p>}
       {session ? <Workspace key={session.id} save={session.save} filename={session.filename} filesMode={filesMode}
         setFilesMode={setFilesMode} onOpen={chooseFile} onDownload={download} /> :
         <Welcome onOpen={chooseFile} onFile={openFile} />}

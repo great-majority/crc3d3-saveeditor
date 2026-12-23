@@ -154,9 +154,9 @@ export const statusFields = {
   },
   "CRC.Status.MiniGameStatus_Player": {
     0: "version",
-    1: "ingredients_Fishing",
-    2: "ingredients_FoodShop",
-    3: "recipe",
+    1: "LegacyIngredientsFishing",
+    2: "LegacyIngredientsFoodShop",
+    3: "LegacyRecipe",
     4: "fishingGetFish",
   },
   "CRC.EventManager/MaidEventPointData": {
@@ -237,14 +237,18 @@ export const statusFields = {
     7: "editPartPurchaseStates",
     8: ["miniGameStatus", "CRC.Status.MiniGameStatus_Global"],
     9: "dailyFlags",
+    10: ["SerializedGuestRank", "WfSystem.ExpSystem"],
   },
   "CRC.Status.MiniGameStatus_Global": {
     0: "version",
-    1: "gachaponPrizesID",
+    1: "minigamePrizesID",
     2: "_prizesPoints",
     3: ["dartsCountUpRecord", ["list", "MiniGameMode.CountUpRecord"]],
     4: ["dartsZeroOneRecord", ["list", "MiniGameMode.ZeroOneRecord"]],
     5: "shootingRangeRecord",
+    6: "ingredients_Fishing",
+    7: "ingredients_FoodShop",
+    8: "recipe",
   },
   "CRC.TimeOfDay/TimeOfDaySectionState": {
     0: "version",
@@ -336,6 +340,25 @@ export const statusFields = {
     3: "count",
     4: "points",
   },
+};
+
+// Version 0 used player-specific inventories and different prize names.
+statusFields.playerV0 = {
+  ...statusFields["CRC.Status.BaseStatus"],
+  ...statusFields["CRC.Status.PlayerStatus"],
+  58: ["miniGameStatus", "playerMiniGameV0"],
+};
+statusFields.playerMiniGameV0 = {
+  ...statusFields["CRC.Status.MiniGameStatus_Player"],
+  1: "ingredients_Fishing", 2: "ingredients_FoodShop", 3: "recipe",
+};
+statusFields.globalV0 = {
+  ...statusFields["CRC.Status.GlobalStatus"],
+  8: ["miniGameStatus", "globalMiniGameV0"],
+};
+statusFields.globalMiniGameV0 = {
+  ...statusFields["CRC.Status.MiniGameStatus_Global"],
+  1: "gachaponPrizesID",
 };
 
 export const fileTypes = {
